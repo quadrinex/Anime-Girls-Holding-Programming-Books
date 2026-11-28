@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Renames newly added/renamed images to the Name_Name_Book_Book.ext convention
+# before they are committed. Uses the same rules as
+# .github/workflows/check-pr-filenames.yml.
+#
+# Enable once per clone with:
+#   git config core.hooksPath .githooks
+# Skip for a single commit with:
+#   git commit --no-verify
+
+set -u
+export LC_ALL=C
+
+normalize_base() {
+  local IFS=$' \t\n_-' tok out=""
+  local -a toks
+  read -ra toks <<< "$1"
+  for tok in "${toks[@]}"; do
+    [ -z "$tok" ] && continue
+    if [[ $tok =~ ^[a-z]+$ ]]; then
+      tok="$(printf '%s' "${tok:0:1}" | tr a-z A-Z)${tok:1}"
+    fi
+    out="${out:+${out}_}$tok"
+  done
+  printf '%s' "$out"
+}
+
+status=0
+renamed=0
+
+while IFS= read -r -d '' file; do
+  shopt -s nocasematch
+  [[ $file =~ \.(png|jpe?g|gif|webp|bmp)$ ]] || { shopt -u nocasematch; continue; }
+  shopt -u nocasematch
+
+  dir=$(dirname -- "$file")
+  [ "$dir" = "." ] && continue
+  case "$dir" in .github*) continue ;; esac
+
+  name=$(basename -- "$file")
+  ext=".${name##*.}"
+  base="${name%.*}"
+  expected="$dir/$(normalize_base "$base")$(printf '%s' "$ext" | tr A-Z a-z)"
+
+  [ "$expected" = "$file" ] && continue
+
+  # Allow case-only renames on case-insensitive filesystems.
+  if [ -e "$expected" ] && [ "$(printf '%s' "$expected" | tr A-Z a-z)" != "$(printf '%s' "$file" | tr A-Z a-z)" ]; then
+    echo "pre-commit: can't rename '$file' -> '$expected': target already exists" >&2
+    status=1
+    continue
+  fi
+
+  if git mv -f -- "$file" "$expected"; then
+    echo "pre-commit: renamed '$file' -> '$expected'"
+    renamed=1
+  else
+    status=1
+  fi
+done < <(git diff --cached --name-only --diff-filter=AR -z)
+
+if [ "$renamed" -eq 1 ]; then
+  echo "pre-commit: image filenames were normalized; the renames are included in this commit."
+fi
+
+exit "$status"
