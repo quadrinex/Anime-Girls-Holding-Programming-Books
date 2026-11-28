@@ -6,8 +6,6 @@
 * Images must have descriptive file names in the following format (The file doesn't have to be "png" format, this is just an example):
     Name_Name_Book_Book.png
 
-    Pull requests are checked automatically. If you commit locally, you can enable a pre-commit hook that renames your images to this format for you: `git config core.hooksPath .githooks`
-
 * Add your images to the folder that best describes the subject matter of the book that the girl is holding. If no existing folder applies, create a new one. The simpler the name, the better;
 
 * All characters must be female presenting (either canonically female or look/act like girls).
